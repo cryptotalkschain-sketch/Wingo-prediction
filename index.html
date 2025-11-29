@@ -1,0 +1,83 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>WinGo Predictor – Live Web</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body{font-family:Arial,Helvetica,sans-serif;background:#f6f8fb;padding:20px}
+    .card{background:white;padding:16px;border-radius:12px;max-width:700px;margin:12px auto;
+          box-shadow:0 2px 6px rgba(0,0,0,0.08)}
+    table{width:100%;border-collapse:collapse;margin-top:10px}
+    th,td{border-bottom:1px solid #e6e6e6;padding:8px;text-align:left}
+    .label{padding:2px 6px;background:#eee;border-radius:6px;font-size:12px}
+    #status{font-size:13px;color:#555;margin-top:8px}
+    @media (max-width:600px){ .card{padding:12px;margin:8px} }
+  </style>
+</head>
+<body>
+  <h1 style="text-align:center">WinGo Predictor – Live</h1>
+
+  <div class="card">
+    <h3>Prediction</h3>
+    <p id="prediction">Predicted Digit: <strong>—</strong></p>
+    <div id="status">Waiting…</div>
+  </div>
+
+  <div class="card">
+    <h3>Last 20 Results</h3>
+    <table>
+      <thead><tr><th>Issue</th><th>Number</th><th>Color</th></tr></thead>
+      <tbody id="results"></tbody>
+    </table>
+  </div>
+
+  <script>
+    const BASE = "https://draw.ar-lottery01.com/WinGo/WinGo_30S/GetHistorylssuePage.json?ts=";
+
+    function label(n){return n<=4? "Small":"Big";}
+
+    function parseRecords(j){
+      let arr = j && (j.data || j.result || j.results || j.records || j.list) || j;
+      if(Array.isArray(j)) arr = j;
+      if(!Array.isArray(arr)) return [];
+      return arr.map(x=>({ issue: String(x.issueNumber || x.period || x.issue || ''), number: Number(x.number), color: x.color || '-' }));
+    }
+
+    async function load(){
+      const url = "/api/fetch?url=" + encodeURIComponent(BASE + Date.now());
+      const status = document.getElementById("status");
+      try{
+        status.textContent = "Fetching…";
+        const res = await fetch(url);
+        const txt = await res.text();
+        let data = {};
+        try{ data = JSON.parse(txt); } catch {}
+        const rec = parseRecords(data).filter(r=>!isNaN(r.number));
+        const tbody = document.getElementById("results");
+        tbody.innerHTML = "";
+        rec.slice(0,20).forEach(r=>{
+          const tr = document.createElement("tr");
+          tr.innerHTML = "<td>" + (r.issue || '-') + "</td><td>" + r.number + "</td><td>" + (r.color||'-') + "</td>";
+          tbody.appendChild(tr);
+        });
+        if(rec.length){
+          const freq = Array(10).fill(0);
+          rec.forEach(r=> freq[r.number]++ );
+          const pred = freq.indexOf(Math.max(...freq));
+          document.getElementById("prediction").innerHTML = "Predicted Digit: <strong>" + pred + "</strong> <span class='label'>(" + label(pred) + ")</span>";
+        } else {
+          document.getElementById("prediction").innerHTML = "Predicted Digit: <strong>—</strong>";
+        }
+        status.textContent = "Updated: " + new Date().toLocaleTimeString();
+      } catch (e) {
+        status.textContent = "Error fetching (API or CORS). Check deployment or proxy.";
+      }
+    }
+
+    load();
+    setInterval(load, 10000);
+  </script>
+</body>
+</html>
